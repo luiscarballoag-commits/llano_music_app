@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../repositories/catalogo_music_repository.dart';
 import '../services/licencia_service.dart';
@@ -23,6 +24,33 @@ class _ActivarPremiumScreenState extends State<ActivarPremiumScreen> {
   void dispose() {
     _codigoController.dispose();
     super.dispose();
+  }
+
+  Future<void> _comprarPremium() async {
+    final uri = Uri.parse('https://t.me/LlanoMusicPremiumbot');
+
+    try {
+      final abierto = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+
+      if (!abierto && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No se pudo abrir Telegram.'),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No se pudo abrir Telegram.'),
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _activar() async {
@@ -142,7 +170,24 @@ class _ActivarPremiumScreenState extends State<ActivarPremiumScreen> {
                   'Introduce el código que recibiste después de realizar tu pago.',
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  onPressed: _comprarPremium,
+                  icon: const Icon(Icons.shopping_cart),
+                  label: const Text('Comprar Premium por Telegram'),
+                ),
+                const SizedBox(height: 16),
+                const Row(
+                  children: [
+                    Expanded(child: Divider()),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 12),
+                      child: Text('O YA TENGO UN CÓDIGO'),
+                    ),
+                    Expanded(child: Divider()),
+                  ],
+                ),
+                const SizedBox(height: 20),
                 TextFormField(
                   controller: _codigoController,
                   textCapitalization: TextCapitalization.characters,

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../viewmodels/home_view_model.dart';
 import 'artist_screen.dart';
-import 'activar_premium_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   HomeScreen({super.key});
@@ -54,13 +54,22 @@ class HomeScreen extends StatelessWidget {
                 ),
                 subtitle: const Text('Catálogo completo • US\$ 2 / 30 días'),
                 trailing: const Icon(Icons.arrow_forward_ios),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const ActivarPremiumScreen(),
-                    ),
+                onTap: () async {
+                  final uri = Uri.parse(
+                    'https://t.me/LlanoMusicPremiumbot',
                   );
+                  final abierto = await launchUrl(
+                    uri,
+                    mode: LaunchMode.externalApplication,
+                  );
+
+                  if (!abierto && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('No se pudo abrir Telegram.'),
+                      ),
+                    );
+                  }
                 },
               ),
             ),

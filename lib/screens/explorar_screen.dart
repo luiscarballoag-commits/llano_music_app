@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../cancion.dart';
 import '../data/clasicos_llano.dart';
 import '../player_page.dart';
 import '../services/audio_player_service.dart';
+import '../widgets/publicidad_automatica.dart';
 import '../services/analytics_service.dart';
 import '../repositories/catalogo_music_repository.dart';
 import 'clasico_llano_screen.dart';
@@ -18,6 +20,7 @@ class ExplorarScreen extends StatefulWidget {
 
 class _ExplorarScreenState extends State<ExplorarScreen> {
   final TextEditingController _buscarController = TextEditingController();
+  Timer? _searchNoResultsTimer;
 
   List<ClasicoLlano> artistas = [];
 
@@ -77,6 +80,7 @@ class _ExplorarScreenState extends State<ExplorarScreen> {
   }
 
   void filtrar(String texto) {
+    _searchNoResultsTimer?.cancel();
     setState(() {
       if (texto.trim().isEmpty) {
         artistas = List.from(clasicosLlano);
@@ -94,6 +98,20 @@ class _ExplorarScreenState extends State<ExplorarScreen> {
             searchTerm: texto.trim(),
             searchType: 'clasicos',
           );
+        } else {
+          final busquedaFallida = texto.trim().toLowerCase();
+          _searchNoResultsTimer = Timer(const Duration(milliseconds: 700), () {
+            if (!mounted ||
+                _buscarController.text.trim().toLowerCase() !=
+                    busquedaFallida ||
+                artistas.isNotEmpty) {
+              return;
+            }
+            AnalyticsService.logSearchNoResults(
+              searchTerm: busquedaFallida,
+              searchType: 'clasicos',
+            );
+          });
         }
       }
     });
@@ -262,6 +280,7 @@ class _ExplorarScreenState extends State<ExplorarScreen> {
                     },
                   ),
                 ),
+                const PublicidadAutomatica(),
               ],
             ),
           ),
@@ -410,6 +429,7 @@ class _ExplorarScreenState extends State<ExplorarScreen> {
 
   @override
   void dispose() {
+    _searchNoResultsTimer?.cancel();
     _buscarController.dispose();
     super.dispose();
   }

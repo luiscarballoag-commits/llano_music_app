@@ -1,3 +1,4 @@
+import '../widgets/publicidad_automatica.dart';
 import 'package:flutter/material.dart';
 import '../services/radio_service.dart';
 
@@ -250,6 +251,12 @@ class _RadioScreenState extends State<RadioScreen> {
                       ),
                     ],
                   ),
+                ),
+              ),
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: PublicidadAutomatica(),
                 ),
               ),
               SliverPadding(

@@ -5,14 +5,12 @@ import '../services/favorites_service.dart';
 import 'favoritos_screen.dart';
 import 'playlists_screen.dart';
 import 'activar_premium_screen.dart';
+import '../widgets/publicidad_automatica.dart';
 
 class PerfilScreen extends StatelessWidget {
   final VoidCallback? onPremiumActivated;
 
-  const PerfilScreen({
-    super.key,
-    this.onPremiumActivated,
-  });
+  const PerfilScreen({super.key, this.onPremiumActivated});
 
   Future<void> _abrirYouTube() async {
     final url = Uri.parse('https://youtube.com/@lcarballog');
@@ -175,6 +173,7 @@ class PerfilScreen extends StatelessWidget {
 
             const SizedBox(height: 8),
 
+            const PublicidadAutomatica(),
             // FAVORITOS
             Card(
               child: ListTile(

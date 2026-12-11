@@ -98,20 +98,6 @@ class _ExplorarScreenState extends State<ExplorarScreen> {
             searchTerm: texto.trim(),
             searchType: 'clasicos',
           );
-        } else {
-          final busquedaFallida = texto.trim().toLowerCase();
-          _searchNoResultsTimer = Timer(const Duration(milliseconds: 700), () {
-            if (!mounted ||
-                _buscarController.text.trim().toLowerCase() !=
-                    busquedaFallida ||
-                artistas.isNotEmpty) {
-              return;
-            }
-            AnalyticsService.logSearchNoResults(
-              searchTerm: busquedaFallida,
-              searchType: 'clasicos',
-            );
-          });
         }
       }
     });

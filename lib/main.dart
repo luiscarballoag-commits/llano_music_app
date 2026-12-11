@@ -17,6 +17,8 @@ import 'services/novedades_service.dart';
 import 'repositories/catalogo_music_repository.dart';
 import 'services/analytics_service.dart';
 import 'services/licencia_service.dart';
+import 'services/premium_storage_service.dart';
+import 'screens/activar_premium_screen.dart';
 import 'services/llano_audio_handler.dart';
 import 'services/audio_player_service.dart';
 
@@ -73,31 +75,49 @@ Future<void> main() async {
 
   await NovedadesService.instance.inicializar();
 
-  // Solo cargar canciones remotas con Premium validado.
-  // Sin conexión, la aplicación conserva el catálogo local.
+  // Determinar el estado Premium sin confundir errores con cuentas gratuitas.
+  var estadoAvisoPremium = 'error';
   var premiumActivo = false;
+
   try {
-    final licencia = await LicenciaService.instance.verificarSesion();
-    premiumActivo = licencia['ok'] == true && licencia['estado'] == 'activa';
+    final token = await PremiumStorageService.instance.obtenerTokenSesion();
 
-    CatalogoMusicRepository.instance.establecerPremiumActivo(premiumActivo);
+    if (token == null || token.trim().isEmpty) {
+      estadoAvisoPremium = 'gratuita';
+    } else {
+      final licencia = await LicenciaService.instance.verificarSesion();
 
-    if (premiumActivo) {
-      await CatalogoMusicRepository.instance.cargarCatalogoRemoto();
+      if (licencia['ok'] == true && licencia['estado'] == 'activa') {
+        estadoAvisoPremium = 'activa';
+        premiumActivo = true;
+      } else if (licencia['estado'] == 'vencida') {
+        estadoAvisoPremium = 'vencida';
+      }
+      // Los demás estados no se presentan como cuenta gratuita.
     }
   } catch (_) {
-    // Un fallo de verificación no debe impedir abrir la aplicación.
+    // Un error de conexión o almacenamiento no altera la sesión.
+  }
+
+  CatalogoMusicRepository.instance.establecerPremiumActivo(premiumActivo);
+
+  if (premiumActivo) {
+    try {
+      await CatalogoMusicRepository.instance.cargarCatalogoRemoto();
+    } catch (_) {
+      // Un fallo del catálogo remoto no invalida una licencia activa.
+    }
   }
 
   await _inicializarGoogleCast();
 
-  runApp(LlanoMusicApp(mostrarAvisoPremium: premiumActivo));
+  runApp(LlanoMusicApp(estadoAvisoPremium: estadoAvisoPremium));
 }
 
 class LlanoMusicApp extends StatelessWidget {
-  final bool mostrarAvisoPremium;
+  final String estadoAvisoPremium;
 
-  const LlanoMusicApp({super.key, required this.mostrarAvisoPremium});
+  const LlanoMusicApp({super.key, required this.estadoAvisoPremium});
 
   @override
   Widget build(BuildContext context) {
@@ -106,7 +126,7 @@ class LlanoMusicApp extends StatelessWidget {
       title: 'Llano Music',
       theme: AppTheme.lightTheme,
       home: _AvisoBienvenidaPremium(
-        mostrarAviso: mostrarAvisoPremium,
+        estadoAviso: estadoAvisoPremium,
         child: const HomePage(),
       ),
     );
@@ -114,11 +134,11 @@ class LlanoMusicApp extends StatelessWidget {
 }
 
 class _AvisoBienvenidaPremium extends StatefulWidget {
-  final bool mostrarAviso;
+  final String estadoAviso;
   final Widget child;
 
   const _AvisoBienvenidaPremium({
-    required this.mostrarAviso,
+    required this.estadoAviso,
     required this.child,
   });
 
@@ -132,16 +152,58 @@ class _AvisoBienvenidaPremiumState extends State<_AvisoBienvenidaPremium> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.mostrarAviso) {
-        _mostrarBienvenida();
+      if (mounted && widget.estadoAviso != 'error') {
+        _mostrarAviso();
       }
     });
   }
 
-  Future<void> _mostrarBienvenida() async {
+  Future<void> _abrirActivacion(BuildContext dialogContext) async {
+    Navigator.of(dialogContext).pop();
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const ActivarPremiumScreen()));
+  }
+
+  Widget _plan(String duracion, String precio) {
+    const dorado = Color(0xFFDDB85A);
+
+    return Container(
+      width: 105,
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFF245238),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: dorado.withValues(alpha: 0.7)),
+      ),
+      child: Column(
+        children: [
+          Text(
+            duracion,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white, fontSize: 13),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            precio,
+            style: const TextStyle(
+              color: dorado,
+              fontSize: 19,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _mostrarAviso() async {
     const verdeOscuro = Color(0xFF173D2B);
     const verdeLlanoMusic = Color(0xFF2E7D32);
     const dorado = Color(0xFFDDB85A);
+
+    final activa = widget.estadoAviso == 'activa';
+    final vencida = widget.estadoAviso == 'vencida';
 
     await showDialog<void>(
       context: context,
@@ -152,70 +214,137 @@ class _AvisoBienvenidaPremiumState extends State<_AvisoBienvenidaPremium> {
           borderRadius: BorderRadius.circular(24),
           side: const BorderSide(color: dorado, width: 1.5),
         ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 76,
-                height: 76,
-                decoration: BoxDecoration(
-                  color: verdeLlanoMusic.withValues(alpha: 0.28),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: dorado, width: 1.5),
-                ),
-                child: const Icon(
-                  Icons.workspace_premium,
-                  color: dorado,
-                  size: 44,
-                ),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                '¡Bienvenido a\nLlanoMusic Premium!',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: dorado,
-                  fontSize: 23,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'Tu licencia Premium está activa. '
-                'Disfruta de tu música llanera y de todo tu catálogo.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 26),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: verdeLlanoMusic,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: const BorderSide(color: dorado, width: 1),
-                    ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(dialogContext).size.height * 0.85,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 76,
+                  height: 76,
+                  decoration: BoxDecoration(
+                    color: verdeLlanoMusic.withValues(alpha: 0.28),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: dorado, width: 1.5),
                   ),
-                  child: const Text(
-                    'CONTINUAR',
+                  child: Icon(
+                    activa ? Icons.workspace_premium : Icons.music_note,
+                    color: dorado,
+                    size: 44,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  activa
+                      ? '¡Bienvenido a\nLlanoMusic Premium!'
+                      : vencida
+                      ? '¡Tu Premium ha vencido!'
+                      : '¡Disfruta LlanoMusic Premium!',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: dorado,
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  activa
+                      ? 'Tu licencia Premium está activa. '
+                            'Disfruta de tu música llanera y de todo tu catálogo.'
+                      : vencida
+                      ? 'Tu período Premium ha finalizado. '
+                            'Renueva tu suscripción para seguir disfrutando '
+                            'de todos los beneficios.'
+                      : 'Activa LlanoMusic Premium y disfruta '
+                            'de tu música llanera y de todos sus beneficios.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    height: 1.5,
+                  ),
+                ),
+                if (!activa) ...[
+                  const SizedBox(height: 20),
+                  const Text(
+                    'ELIGE TU PLAN',
                     style: TextStyle(
+                      color: dorado,
+                      fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      letterSpacing: 1.2,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _plan('30 días', r'$2'),
+                      _plan('3 meses', r'$5'),
+                      _plan('6 meses', r'$10'),
+                      _plan('1 año', r'$20'),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: activa
+                        ? () => Navigator.of(dialogContext).pop()
+                        : () => _abrirActivacion(dialogContext),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: verdeLlanoMusic,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: const BorderSide(color: dorado, width: 1),
+                      ),
+                    ),
+                    child: Text(
+                      activa
+                          ? 'CONTINUAR'
+                          : vencida
+                          ? 'RENOVAR PREMIUM'
+                          : 'ACTIVAR PREMIUM',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+                if (!activa) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        side: BorderSide(color: dorado.withValues(alpha: 0.7)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text(
+                        'CONTINUAR GRATIS',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),

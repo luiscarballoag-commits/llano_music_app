@@ -256,7 +256,7 @@ class _RadioScreenState extends State<RadioScreen> {
               const SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: PublicidadAutomatica(),
+                  child: PublicidadAutomatica(ubicacion: 'radio'),
                 ),
               ),
               SliverPadding(

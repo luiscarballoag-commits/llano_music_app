@@ -7,7 +7,9 @@ import '../services/publicidad_remota_service.dart';
 import 'panel_publicidad.dart';
 
 class PublicidadAutomatica extends StatefulWidget {
-  const PublicidadAutomatica({super.key});
+  final String ubicacion;
+
+  const PublicidadAutomatica({super.key, required this.ubicacion});
 
   @override
   State<PublicidadAutomatica> createState() => _PublicidadAutomaticaState();
@@ -29,10 +31,17 @@ class _PublicidadAutomaticaState extends State<PublicidadAutomatica> {
       final publicidades = await PublicidadRemotaService.instance
           .cargarPublicidades();
 
-      if (!mounted || publicidades.isEmpty) return;
+      final filtradas = publicidades.where((anuncio) {
+        final ubicacionAnuncio =
+            anuncio['ubicacion']?.toString().trim().toLowerCase() ?? 'todos';
+        return ubicacionAnuncio == 'todos' ||
+            ubicacionAnuncio == widget.ubicacion.toLowerCase();
+      }).toList();
+
+      if (!mounted || filtradas.isEmpty) return;
 
       setState(() {
-        _publicidades = publicidades;
+        _publicidades = filtradas;
         _indiceActual = 0;
       });
 

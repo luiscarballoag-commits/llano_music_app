@@ -266,7 +266,7 @@ class _ExplorarScreenState extends State<ExplorarScreen> {
                     },
                   ),
                 ),
-                const PublicidadAutomatica(),
+                PublicidadAutomatica(ubicacion: 'explorar'),
               ],
             ),
           ),

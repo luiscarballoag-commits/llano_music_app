@@ -53,7 +53,7 @@ class _FavoritosScreenState extends State<FavoritosScreen> {
       appBar: AppBar(title: const Text("Mis Favoritas"), centerTitle: true),
       body: Column(
         children: [
-          const PublicidadAutomatica(),
+          PublicidadAutomatica(ubicacion: 'favoritos'),
           Expanded(
             child: canciones.isEmpty
                 ? Center(

@@ -173,7 +173,7 @@ class PerfilScreen extends StatelessWidget {
 
             const SizedBox(height: 8),
 
-            const PublicidadAutomatica(),
+            PublicidadAutomatica(ubicacion: 'perfil'),
             // FAVORITOS
             Card(
               child: ListTile(

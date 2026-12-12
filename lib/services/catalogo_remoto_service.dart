@@ -5,8 +5,7 @@ import 'package:http/http.dart' as http;
 class CatalogoRemotoService {
   CatalogoRemotoService._();
 
-  static final CatalogoRemotoService instance =
-      CatalogoRemotoService._();
+  static final CatalogoRemotoService instance = CatalogoRemotoService._();
 
   static const String catalogoUrl =
       'https://raw.githubusercontent.com/luiscarballoag-commits/llano_music_catalogo/master/catalogo.json';
@@ -27,16 +26,12 @@ class CatalogoRemotoService {
       final dynamic datos = jsonDecode(respuesta.body);
 
       if (datos is! Map<String, dynamic>) {
-        throw Exception(
-          'El catálogo remoto no tiene un formato válido.',
-        );
+        throw Exception('El catálogo remoto no tiene un formato válido.');
       }
 
       return datos;
     } catch (e) {
-      throw Exception(
-        'Error cargando catálogo remoto: $e',
-      );
+      throw Exception('Error cargando catálogo remoto: $e');
     }
   }
 
@@ -55,42 +50,32 @@ class CatalogoRemotoService {
       for (final album in albumes) {
         if (album is! Map) continue;
 
-        final artista =
-            album['artista']?.toString().trim() ?? '';
+        final artista = album['artista']?.toString().trim() ?? '';
 
-        final imagen =
-            album['imagen']?.toString().trim() ?? '';
+        final imagen = album['imagen']?.toString().trim() ?? '';
 
-        final tituloAlbum =
-            album['titulo']?.toString().trim() ?? '';
+        final tituloAlbum = album['titulo']?.toString().trim() ?? '';
 
-        final idAlbum =
-            album['id']?.toString().trim() ?? '';
+        final idAlbum = album['id']?.toString().trim() ?? '';
 
-        final descripcion =
-            album['descripcion']?.toString().trim() ?? '';
+        final descripcion = album['descripcion']?.toString().trim() ?? '';
 
-        final genero =
-            album['genero']?.toString().trim() ?? '';
+        final genero = album['genero']?.toString().trim() ?? '';
 
         final anio = album['anio'];
 
-        final dynamic canciones =
-            album['canciones'];
+        final dynamic canciones = album['canciones'];
 
         if (canciones is! List) continue;
 
         for (final cancion in canciones) {
           if (cancion is! Map) continue;
 
-          final titulo =
-              cancion['titulo']?.toString().trim() ?? '';
+          final titulo = cancion['titulo']?.toString().trim() ?? '';
 
-          final audio =
-              cancion['audio']?.toString().trim() ?? '';
+          final audio = cancion['audio']?.toString().trim() ?? '';
 
-          final idCancion =
-              cancion['id']?.toString().trim() ?? '';
+          final idCancion = cancion['id']?.toString().trim() ?? '';
 
           if (titulo.isEmpty || audio.isEmpty) {
             continue;
@@ -125,24 +110,21 @@ class CatalogoRemotoService {
       for (final sencillo in sencillos) {
         if (sencillo is! Map) continue;
 
-        final titulo =
-            sencillo['titulo']?.toString().trim() ?? '';
+        final titulo = sencillo['titulo']?.toString().trim() ?? '';
 
-        final artista =
-            sencillo['artista']?.toString().trim() ?? '';
+        final artista = sencillo['artista']?.toString().trim() ?? '';
 
-        final audio =
-            sencillo['audio']?.toString().trim() ?? '';
+        final audio = sencillo['audio']?.toString().trim() ?? '';
 
-        final imagen =
-            sencillo['imagen']?.toString().trim() ?? '';
+        final imagen = sencillo['imagen']?.toString().trim() ?? '';
 
-        final id =
-            sencillo['id']?.toString().trim() ?? '';
+        final id = sencillo['id']?.toString().trim() ?? '';
 
-        if (titulo.isEmpty ||
-            artista.isEmpty ||
-            audio.isEmpty) {
+        final album = sencillo['album']?.toString().trim() ?? '';
+
+        final albumId = sencillo['albumId']?.toString().trim() ?? '';
+
+        if (titulo.isEmpty || artista.isEmpty || audio.isEmpty) {
           continue;
         }
 
@@ -152,9 +134,9 @@ class CatalogoRemotoService {
           'artista': artista,
           'audio': audio,
           'imagen': imagen,
-          'album': null,
-          'albumId': null,
-          'descripcionAlbum': null,
+          'album': album.isEmpty ? null : album,
+          'albumId': albumId.isEmpty ? null : albumId,
+          'descripcionAlbum': sencillo['descripcionAlbum'],
           'genero': sencillo['genero'],
           'anio': sencillo['anio'],
           'duracion': sencillo['duracion'],

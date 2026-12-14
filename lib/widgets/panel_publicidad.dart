@@ -92,14 +92,23 @@ class _MensajeDesplazable extends StatefulWidget {
 class _MensajeDesplazableState extends State<_MensajeDesplazable>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  Duration? _duracionConfigurada;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 30),
-    )..repeat();
+      duration: const Duration(seconds: 20),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _MensajeDesplazable oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.mensaje != widget.mensaje) {
+      _duracionConfigurada = null;
+    }
   }
 
   @override
@@ -116,6 +125,8 @@ class _MensajeDesplazableState extends State<_MensajeDesplazable>
       fontWeight: FontWeight.w600,
     );
 
+    const separacion = 40.0;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final painter = TextPainter(
@@ -125,32 +136,52 @@ class _MensajeDesplazableState extends State<_MensajeDesplazable>
         )..layout();
 
         final anchoTexto = painter.width;
-        final anchoDisponible = constraints.maxWidth;
+        final periodo = anchoTexto + separacion;
+
+        final milisegundos = (periodo / 65 * 1000)
+            .round()
+            .clamp(8000, 45000)
+            .toInt();
+
+        final nuevaDuracion = Duration(milliseconds: milisegundos);
+
+        if (_duracionConfigurada != nuevaDuracion) {
+          _duracionConfigurada = nuevaDuracion;
+          _controller.duration = nuevaDuracion;
+          _controller.repeat();
+        }
+
+        Widget texto() {
+          return SizedBox(
+            width: anchoTexto,
+            child: Text(
+              widget.mensaje,
+              style: estilo,
+              maxLines: 1,
+              softWrap: false,
+            ),
+          );
+        }
 
         return ClipRect(
           child: SizedBox(
             height: 28,
-            width: anchoDisponible,
+            width: constraints.maxWidth,
             child: AnimatedBuilder(
               animation: _controller,
               builder: (context, child) {
-                final distancia = anchoDisponible + anchoTexto;
-                final desplazamiento =
-                    anchoDisponible - distancia * _controller.value;
-
                 return Transform.translate(
-                  offset: Offset(desplazamiento, 0),
+                  offset: Offset(-periodo * _controller.value, 0),
                   child: child,
                 );
               },
-              child: SizedBox(
-                width: anchoTexto,
-                child: Text(
-                  widget.mensaje,
-                  style: estilo,
-                  maxLines: 1,
-                  softWrap: false,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  texto(),
+                  const SizedBox(width: separacion),
+                  texto(),
+                ],
               ),
             ),
           ),

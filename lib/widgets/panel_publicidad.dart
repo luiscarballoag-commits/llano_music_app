@@ -138,9 +138,9 @@ class _MensajeDesplazableState extends State<_MensajeDesplazable>
         final anchoTexto = painter.width;
         final periodo = anchoTexto + separacion;
 
-        final milisegundos = (periodo / 65 * 1000)
+        final milisegundos = (periodo / 40 * 1000)
             .round()
-            .clamp(8000, 45000)
+            .clamp(8000, 90000)
             .toInt();
 
         final nuevaDuracion = Duration(milliseconds: milisegundos);

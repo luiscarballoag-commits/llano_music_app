@@ -98,7 +98,7 @@ class _MensajeDesplazableState extends State<_MensajeDesplazable>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 14),
+      duration: const Duration(seconds: 30),
     )..repeat();
   }
 

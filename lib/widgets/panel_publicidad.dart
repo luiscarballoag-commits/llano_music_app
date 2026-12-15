@@ -125,8 +125,6 @@ class _MensajeDesplazableState extends State<_MensajeDesplazable>
       fontWeight: FontWeight.w600,
     );
 
-    const separacion = 40.0;
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final painter = TextPainter(
@@ -136,11 +134,11 @@ class _MensajeDesplazableState extends State<_MensajeDesplazable>
         )..layout();
 
         final anchoTexto = painter.width;
-        final periodo = anchoTexto + separacion;
+        final recorrido = constraints.maxWidth + anchoTexto;
 
-        final milisegundos = (periodo / 40 * 1000)
+        final milisegundos = (recorrido / 30 * 1000)
             .round()
-            .clamp(8000, 90000)
+            .clamp(10000, 180000)
             .toInt();
 
         final nuevaDuracion = Duration(milliseconds: milisegundos);
@@ -171,18 +169,14 @@ class _MensajeDesplazableState extends State<_MensajeDesplazable>
               animation: _controller,
               builder: (context, child) {
                 return Transform.translate(
-                  offset: Offset(-periodo * _controller.value, 0),
+                  offset: Offset(
+                    constraints.maxWidth - recorrido * _controller.value,
+                    0,
+                  ),
                   child: child,
                 );
               },
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  texto(),
-                  const SizedBox(width: separacion),
-                  texto(),
-                ],
-              ),
+              child: texto(),
             ),
           ),
         );

@@ -92,7 +92,18 @@ class _MensajeDesplazable extends StatefulWidget {
 class _MensajeDesplazableState extends State<_MensajeDesplazable>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  Duration? _duracionConfigurada;
+
+  static const _estilo = TextStyle(
+    color: Colors.white,
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+  );
+
+  double? _anchoAnterior;
+  double? _anchoTextoAnterior;
+  bool _configuracionPendiente = false;
+  double? _anchoPendiente;
+  double? _anchoTextoPendiente;
 
   @override
   void initState() {
@@ -107,8 +118,47 @@ class _MensajeDesplazableState extends State<_MensajeDesplazable>
   void didUpdateWidget(covariant _MensajeDesplazable oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.mensaje != widget.mensaje) {
-      _duracionConfigurada = null;
+      _anchoAnterior = null;
+      _anchoTextoAnterior = null;
+      _controller
+        ..stop()
+        ..value = 0;
     }
+  }
+
+  void _configurarAnimacion(double ancho, double anchoTexto) {
+    if (_anchoAnterior == ancho && _anchoTextoAnterior == anchoTexto) {
+      return;
+    }
+
+    _anchoAnterior = ancho;
+    _anchoTextoAnterior = anchoTexto;
+    _anchoPendiente = ancho;
+    _anchoTextoPendiente = anchoTexto;
+
+    if (_configuracionPendiente) return;
+    _configuracionPendiente = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _configuracionPendiente = false;
+      if (!mounted) return;
+
+      final anchoActual = _anchoPendiente;
+      final textoActual = _anchoTextoPendiente;
+
+      if (anchoActual == null || textoActual == null) return;
+
+      final recorrido = anchoActual + textoActual;
+      final milisegundos = (recorrido / 30 * 1000)
+          .round()
+          .clamp(10000, 180000)
+          .toInt();
+
+      _controller
+        ..stop()
+        ..duration = Duration(milliseconds: milisegundos)
+        ..repeat();
+    });
   }
 
   @override
@@ -119,64 +169,43 @@ class _MensajeDesplazableState extends State<_MensajeDesplazable>
 
   @override
   Widget build(BuildContext context) {
-    const estilo = TextStyle(
-      color: Colors.white,
-      fontSize: 14,
-      fontWeight: FontWeight.w600,
-    );
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final painter = TextPainter(
-          text: TextSpan(text: widget.mensaje, style: estilo),
-          textDirection: TextDirection.ltr,
+          text: TextSpan(text: widget.mensaje, style: _estilo),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
           maxLines: 1,
         )..layout();
 
+        final ancho = constraints.maxWidth;
         final anchoTexto = painter.width;
-        final recorrido = constraints.maxWidth + anchoTexto;
+        final recorrido = ancho + anchoTexto;
 
-        final milisegundos = (recorrido / 30 * 1000)
-            .round()
-            .clamp(10000, 180000)
-            .toInt();
-
-        final nuevaDuracion = Duration(milliseconds: milisegundos);
-
-        if (_duracionConfigurada != nuevaDuracion) {
-          _duracionConfigurada = nuevaDuracion;
-          _controller.duration = nuevaDuracion;
-          _controller.repeat();
-        }
-
-        Widget texto() {
-          return SizedBox(
-            width: anchoTexto,
-            child: Text(
-              widget.mensaje,
-              style: estilo,
-              maxLines: 1,
-              softWrap: false,
-            ),
-          );
-        }
+        _configurarAnimacion(ancho, anchoTexto);
 
         return ClipRect(
           child: SizedBox(
             height: 28,
-            width: constraints.maxWidth,
+            width: ancho,
             child: AnimatedBuilder(
               animation: _controller,
+              child: SizedBox(
+                width: anchoTexto,
+                child: Text(
+                  widget.mensaje,
+                  style: _estilo,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.visible,
+                ),
+              ),
               builder: (context, child) {
                 return Transform.translate(
-                  offset: Offset(
-                    constraints.maxWidth - recorrido * _controller.value,
-                    0,
-                  ),
+                  offset: Offset(ancho - recorrido * _controller.value, 0),
                   child: child,
                 );
               },
-              child: texto(),
             ),
           ),
         );

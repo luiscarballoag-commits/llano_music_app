@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:audio_session/audio_session.dart';
 import '../cancion.dart';
 import 'analytics_service.dart';
 import 'llano_audio_handler.dart';
@@ -69,6 +70,24 @@ class AudioPlayerService extends ChangeNotifier {
 
   LlanoAudioHandler? audioHandler;
 
+  Future<void>? _configuracionSesionFuture;
+
+  Future<void> _asegurarSesionConfigurada() {
+    return _configuracionSesionFuture ??= _configurarSesion();
+  }
+
+  Future<void> _configurarSesion() async {
+    try {
+      final session = await AudioSession.instance;
+      await session.configure(
+        const AudioSessionConfiguration.music(),
+      );
+    } catch (e) {
+      debugPrint('Error configurando sesión de audio: $e');
+    }
+  }
+
+
   final AudioPlayer player = AudioPlayer();
   final Random _random = Random();
 
@@ -125,12 +144,10 @@ class AudioPlayerService extends ChangeNotifier {
         ? UrlSource(audio)
         : AssetSource(ruta);
 
-    await player.stop();
-
     try {
-      await player.play(
-        source,
-      );
+      await _asegurarSesionConfigurada();
+
+      await player.stop();
 
       await audioHandler?.customAction(
         'cargarCancion',
@@ -141,6 +158,10 @@ class AudioPlayerService extends ChangeNotifier {
           'imagen': imagenCancion,
         },
       );
+
+      audioHandler?.marcarCargando();
+
+      await player.play(source);
 
       await AnalyticsService.logSongPlay(
         songTitle: tituloCancion,

@@ -65,6 +65,16 @@ class LlanoAudioHandler extends BaseAudioHandler with SeekHandler {
     );
   }
 
+  void marcarCargando() {
+    playbackState.add(
+      playbackState.value.copyWith(
+        playing: false,
+        processingState: AudioProcessingState.loading,
+        updatePosition: Duration.zero,
+      ),
+    );
+  }
+
   void actualizarEstado({
     required bool reproduciendo,
     required Duration posicion,

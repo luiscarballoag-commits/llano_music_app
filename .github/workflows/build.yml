@@ -71,7 +71,8 @@ jobs:
         env:
           LLANO_MUSIC_STORE_PASSWORD: ${{ secrets.LLANO_MUSIC_STORE_PASSWORD }}
           LLANO_MUSIC_KEY_PASSWORD: ${{ secrets.LLANO_MUSIC_KEY_PASSWORD }}
-        run: flutter build apk --release
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: flutter build apk --release --dart-define=SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY
 
       - name: Subir APK
         uses: actions/upload-artifact@v4

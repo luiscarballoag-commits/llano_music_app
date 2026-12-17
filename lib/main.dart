@@ -17,6 +17,7 @@ import 'services/novedades_service.dart';
 import 'repositories/catalogo_music_repository.dart';
 import 'services/analytics_service.dart';
 import 'services/licencia_service.dart';
+import 'widgets/actualizacion_obligatoria.dart';
 import 'services/premium_storage_service.dart';
 import 'screens/activar_premium_screen.dart';
 import 'services/llano_audio_handler.dart';
@@ -125,9 +126,11 @@ class LlanoMusicApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Llano Music',
       theme: AppTheme.lightTheme,
-      home: _AvisoBienvenidaPremium(
-        estadoAviso: estadoAvisoPremium,
-        child: const HomePage(),
+      home: ActualizacionObligatoria(
+        child: _AvisoBienvenidaPremium(
+          estadoAviso: estadoAvisoPremium,
+          child: const HomePage(),
+        ),
       ),
     );
   }

@@ -40,6 +40,8 @@ class AudioPlayerService extends ChangeNotifier {
     });
 
     player.onPlayerComplete.listen((_) async {
+      if (radioActiva) return;
+
       if (cola.isEmpty ||
           indiceActual < 0 ||
           indiceActual >= cola.length) {
@@ -92,6 +94,7 @@ class AudioPlayerService extends ChangeNotifier {
   final Random _random = Random();
 
   bool reproduciendo = false;
+  bool radioActiva = false;
 
   bool shuffle = false;
 
@@ -145,6 +148,7 @@ class AudioPlayerService extends ChangeNotifier {
         : AssetSource(ruta);
 
     try {
+      radioActiva = false;
       await _asegurarSesionConfigurada();
 
       await player.stop();
@@ -177,6 +181,50 @@ class AudioPlayerService extends ChangeNotifier {
     }
   }
 
+  Future<void> playRadio({
+    required String url,
+    required String nombre,
+    required String imagenRadio,
+  }) async {
+    try {
+      radioActiva = true;
+      titulo = nombre;
+      artista = 'Radio en vivo';
+      imagen = imagenRadio;
+      audioActual = url;
+      posicion = Duration.zero;
+      duracion = Duration.zero;
+
+      await _asegurarSesionConfigurada();
+      await player.stop();
+
+      await audioHandler?.customAction(
+        'cargarRadio',
+        {
+          'url': url,
+          'nombre': nombre,
+          'imagen': imagenRadio,
+        },
+      );
+
+      audioHandler?.marcarCargando();
+
+      await player.play(
+        UrlSource(url),
+        mode: PlayerMode.mediaPlayer,
+      );
+
+      reproduciendo = true;
+      notifyListeners();
+    } catch (e) {
+      reproduciendo = false;
+      radioActiva = false;
+      audioHandler?.marcarDetenido();
+      notifyListeners();
+      debugPrint('ERROR REPRODUCIENDO RADIO: $e');
+    }
+  }
+
   Future<void> _reproducirIndice(int indice) async {
     if (cola.isEmpty || indice < 0 || indice >= cola.length) return;
 
@@ -192,7 +240,7 @@ class AudioPlayerService extends ChangeNotifier {
   }
 
   Future<void> siguiente() async {
-    if (cola.isEmpty) return;
+    if (radioActiva || cola.isEmpty) return;
 
     if (indiceActual + 1 < cola.length) {
       await _reproducirIndice(indiceActual + 1);
@@ -202,7 +250,7 @@ class AudioPlayerService extends ChangeNotifier {
   }
 
   Future<void> anterior() async {
-    if (cola.isEmpty) return;
+    if (radioActiva || cola.isEmpty) return;
 
     if (indiceActual > 0) {
       await _reproducirIndice(indiceActual - 1);
@@ -212,6 +260,7 @@ class AudioPlayerService extends ChangeNotifier {
   }
 
   Future<void> seek(Duration posicionNueva) async {
+    if (radioActiva) return;
     await player.seek(posicionNueva);
   }
 
@@ -228,8 +277,17 @@ class AudioPlayerService extends ChangeNotifier {
   }
 
   Future<void> stop() async {
+    final eraRadio = radioActiva;
+
     await player.stop();
+
     reproduciendo = false;
+    radioActiva = false;
+
+    if (eraRadio) {
+      audioHandler?.marcarDetenido();
+    }
+
     notifyListeners();
   }
 

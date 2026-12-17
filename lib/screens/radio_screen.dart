@@ -62,6 +62,7 @@ class _RadioScreenState extends State<RadioScreen> {
     await _radioService.reproducir(
       url: emisora['url']!,
       nombre: emisora['nombre']!,
+      imagen: emisora['imagen']!,
     );
 
     if (!mounted) return;

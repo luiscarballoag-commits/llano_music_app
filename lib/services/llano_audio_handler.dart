@@ -14,6 +14,8 @@ class LlanoAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> Function()? onPrevious;
   Future<void> Function()? onNext;
 
+  bool _esRadio = false;
+
   static const String _portadaPredeterminada =
       'assets/images/logo/logo_llano_music.png';
 
@@ -23,12 +25,10 @@ class LlanoAudioHandler extends BaseAudioHandler with SeekHandler {
 
     final uri = Uri.tryParse(ruta);
 
-    // Las portadas remotas conservan su URL.
     if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
       return uri;
     }
 
-    // Solo procesamos rutas de assets de la aplicación.
     if (!ruta.startsWith('assets/')) return null;
 
     try {
@@ -46,7 +46,6 @@ class LlanoAudioHandler extends BaseAudioHandler with SeekHandler {
 
       return archivo.uri;
     } catch (_) {
-      // Si falla la portada elegida, intentamos usar el logo.
       if (ruta == _portadaPredeterminada) return null;
       return _obtenerPortadaUri(_portadaPredeterminada);
     }
@@ -58,10 +57,37 @@ class LlanoAudioHandler extends BaseAudioHandler with SeekHandler {
     required String artista,
     required String imagen,
   }) async {
+    _esRadio = false;
+
     final artUri = await _obtenerPortadaUri(imagen);
 
     mediaItem.add(
-      MediaItem(id: audio, title: titulo, artist: artista, artUri: artUri),
+      MediaItem(
+        id: audio,
+        title: titulo,
+        artist: artista,
+        artUri: artUri,
+      ),
+    );
+  }
+
+  Future<void> actualizarRadio({
+    required String url,
+    required String nombre,
+    required String imagen,
+  }) async {
+    _esRadio = true;
+
+    final artUri = await _obtenerPortadaUri(imagen);
+
+    mediaItem.add(
+      MediaItem(
+        id: url,
+        title: nombre,
+        artist: 'Radio en vivo',
+        artUri: artUri,
+        extras: const {'tipo': 'radio'},
+      ),
     );
   }
 
@@ -82,21 +108,44 @@ class LlanoAudioHandler extends BaseAudioHandler with SeekHandler {
   }) {
     final item = mediaItem.value;
 
-    if (item != null && item.duration != duracion) {
+    if (!_esRadio && item != null && item.duration != duracion) {
       mediaItem.add(item.copyWith(duration: duracion));
     }
 
+    final controls = _esRadio
+        ? [
+            reproduciendo ? MediaControl.pause : MediaControl.play,
+          ]
+        : [
+            MediaControl.skipToPrevious,
+            reproduciendo ? MediaControl.pause : MediaControl.play,
+            MediaControl.skipToNext,
+          ];
+
     playbackState.add(
       playbackState.value.copyWith(
-        controls: [
-          MediaControl.skipToPrevious,
-          if (reproduciendo) MediaControl.pause else MediaControl.play,
-          MediaControl.skipToNext,
-        ],
-        androidCompactActionIndices: const [0, 1, 2],
+        controls: controls,
+        androidCompactActionIndices: _esRadio
+            ? const [0]
+            : const [0, 1, 2],
         playing: reproduciendo,
         processingState: AudioProcessingState.ready,
         updatePosition: posicion,
+      ),
+    );
+  }
+
+  void marcarDetenido() {
+    _esRadio = false;
+    mediaItem.add(null);
+
+    playbackState.add(
+      playbackState.value.copyWith(
+        controls: const [],
+        androidCompactActionIndices: const [],
+        playing: false,
+        processingState: AudioProcessingState.idle,
+        updatePosition: Duration.zero,
       ),
     );
   }
@@ -125,6 +174,15 @@ class LlanoAudioHandler extends BaseAudioHandler with SeekHandler {
       return;
     }
 
+    if (name == 'cargarRadio') {
+      await actualizarRadio(
+        url: extras?['url'] as String? ?? '',
+        nombre: extras?['nombre'] as String? ?? '',
+        imagen: extras?['imagen'] as String? ?? '',
+      );
+      return;
+    }
+
     return super.customAction(name, extras);
   }
 
@@ -140,17 +198,23 @@ class LlanoAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> seek(Duration position) async {
-    await onSeek?.call(position);
+    if (!_esRadio) {
+      await onSeek?.call(position);
+    }
   }
 
   @override
   Future<void> skipToPrevious() async {
-    await onPrevious?.call();
+    if (!_esRadio) {
+      await onPrevious?.call();
+    }
   }
 
   @override
   Future<void> skipToNext() async {
-    await onNext?.call();
+    if (!_esRadio) {
+      await onNext?.call();
+    }
   }
 
   @override

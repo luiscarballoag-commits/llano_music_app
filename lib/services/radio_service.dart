@@ -1,61 +1,54 @@
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'audio_player_service.dart';
 
 class RadioService extends ChangeNotifier {
   RadioService._() {
-    player.onPlayerStateChanged.listen((state) {
-      switch (state) {
-        case PlayerState.playing:
-          reproduciendo = true;
-          break;
-
-        case PlayerState.stopped:
-        case PlayerState.paused:
-        case PlayerState.completed:
-          reproduciendo = false;
-          break;
-
-        case PlayerState.disposed:
-          reproduciendo = false;
-          break;
-      }
-
-      notifyListeners();
-    });
+    AudioPlayerService.instance.addListener(_sincronizarEstado);
   }
 
   static final RadioService instance = RadioService._();
 
-  final AudioPlayer player = AudioPlayer();
+  final AudioPlayerService _audioService = AudioPlayerService.instance;
 
   bool reproduciendo = false;
   String nombre = "";
   String? ultimoError;
 
+  void _sincronizarEstado() {
+    reproduciendo =
+        _audioService.radioActiva && _audioService.reproduciendo;
+
+    notifyListeners();
+  }
+
   Future<void> reproducir({
     required String url,
     required String nombre,
+    required String imagen,
   }) async {
     try {
       ultimoError = null;
       this.nombre = nombre;
 
-      await player.stop();
-
-      await player.play(
-        UrlSource(
-          url,
-        ),
-        mode: PlayerMode.mediaPlayer,
+      await _audioService.playRadio(
+        url: url,
+        nombre: nombre,
+        imagenRadio: imagen,
       );
 
-      reproduciendo = true;
+      reproduciendo =
+          _audioService.radioActiva && _audioService.reproduciendo;
+
+      if (!reproduciendo) {
+        ultimoError = 'No se pudo iniciar la emisora.';
+      }
+
       notifyListeners();
     } catch (e) {
       reproduciendo = false;
       ultimoError = e.toString();
 
-      debugPrint('ERROR RADIO DINAMITA: $e');
+      debugPrint('ERROR REPRODUCIENDO RADIO: $e');
 
       notifyListeners();
     }
@@ -63,12 +56,15 @@ class RadioService extends ChangeNotifier {
 
   Future<void> detener() async {
     try {
-      await player.stop();
+      if (_audioService.radioActiva) {
+        await _audioService.stop();
+      }
     } catch (e) {
       debugPrint('Error deteniendo radio: $e');
     }
 
     reproduciendo = false;
+    nombre = "";
     notifyListeners();
   }
 }
